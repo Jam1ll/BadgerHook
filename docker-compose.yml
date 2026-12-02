@@ -1,0 +1,62 @@
+services:
+  #
+  # 1. DB SERVICE
+  #
+  postgres: #chosen db
+    image: postgres:16-alpine #stable version on a light Linux distribution
+    container_name: badgerhook-postgres-container
+    restart: unless-stopped #it will restart itself until manually stopped
+
+    # environment -> variables injected into the container when first created.
+
+    environment:
+      POSTGRES_USER: badgerhook-postgres-user
+      POSTGRES_PASSWORD: badgerhook-postgres-password
+      POSTGRES_DB: badgerhook-postgres-db
+
+    # ports -> where NestJS will be connecting to (left:) and the db inside the container will be hearing (:right).
+
+    ports:
+      - "5432:5432"
+
+    # volumes -> exports the directory out of the container and saves it in a virtual disc (to not lose data).
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    # healthcheck -> ensures the container is not just up and running, but ready to receive requests.
+
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"] #executes pg_isready inside container to ask if db responses
+      interval: 5s #asks every 5s
+      timeout: 5s #if takes longer than 5s, reports a failure
+      retries: 5 #if it fails 5 consecutive times, the container is marked as unhealthy
+
+  #
+  # 2. RabbitMQ Service
+  #
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: badgerhook-rabbitmq-container
+    restart: unless-stopped
+
+    environment:
+      RABBITMQ_DEFAULT_USER: badgerhook-rabbitmq-user
+      RABBITMQ_DEFAULT_PASS: badgerhook-rabbitmq-password
+
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes: #asks docker to create and manage two persistent storage slots in order for services to attach to
+  postgres_data:
+  rabbitmq_data:
